@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montecillo, COASim</title>
+<style>
+:root{--bg:#e8eeee;--panel:#fff;--ink:#1b2b34;--mute:#5d7078;--line:#c5d2d4;--teal:#0f766e;--amber:#f2b134;--red:#b42318;--mono:ui-monospace,"SF Mono",Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 14px;background:var(--ink);color:#fff;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:17px}header small{color:#9fb8be}
+.bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}header .bar{margin-left:auto}
+button,select,input{font:inherit;padding:4px 9px;border-radius:4px;border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+input{cursor:text;width:100px;font-family:var(--mono)}
+button.p{background:var(--teal);border-color:var(--teal);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:1px}
+main{display:grid;grid-template-columns:290px minmax(0,1fr) 290px;gap:10px;padding:10px;max-width:1500px;margin:auto;align-items:start}
+@media(max-width:1050px){main{grid-template-columns:1fr}}
+main>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+details{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+summary{list-style:none;cursor:pointer;font-weight:700;padding:6px 10px;display:flex;gap:6px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'▸';color:var(--teal);width:12px}details[open]>summary::before{content:'▾'}
+summary em{font:normal 12px var(--mono);color:var(--mute);margin-left:auto}
+.body{padding:0 10px 10px}
+textarea{width:100%;height:240px;font:12.5px/1.45 var(--mono);border:1px solid var(--line);border-radius:4px;padding:6px;resize:vertical;background:#fafcfc;color:var(--ink);tab-size:4}
+#msg{margin-top:6px;min-height:16px}.err{color:var(--red)}.ok{color:var(--teal)}
+#prog{list-style:none;margin:0;padding:0;font:12px var(--mono);max-height:240px;overflow:auto}
+#prog li{display:flex;gap:8px;padding:1px 5px;border-radius:3px;white-space:nowrap}#prog li.cur{background:var(--amber)}
+#prog i{font-style:normal;color:var(--mute)}
+svg{width:100%;height:auto;display:block}
+.blk rect{fill:#f6fafa;stroke:var(--ink);stroke-width:1.5}.blk.on rect{fill:var(--amber)}
+.blk text{fill:var(--ink);text-anchor:middle;font:600 12px system-ui}.blk .v{font:11px var(--mono);font-weight:400}
+.wire{stroke:#9fb3b8;stroke-width:2;fill:none}.wire.on{stroke:var(--teal);stroke-width:4}
+.lbl{font:11px system-ui;fill:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.chips span{padding:2px 8px;border-radius:12px;border:1px solid var(--line);font:11.5px var(--mono);color:var(--mute)}
+.chips span.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.stats{display:flex;gap:16px;color:var(--mute);margin-top:6px}.stats b{color:var(--ink)}
+#log{font:12px/1.5 var(--mono);height:230px;overflow:auto;white-space:pre-wrap}#log b{color:var(--teal)}
+#regs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(16,auto);gap:0 10px;font:12px var(--mono)}
+#regs div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:1px 3px}#regs div.chg{background:var(--amber)}#regs span{color:var(--mute)}
+#mem{font:11.5px var(--mono);margin-top:6px;overflow:auto}#mem div{white-space:nowrap}#mem i{font-style:normal;color:var(--mute)}
+#mem u{text-decoration:none;color:#9fb3b8}#mem u.chg{background:var(--amber);color:var(--ink)}#mem u.nz{color:var(--ink)}
+.cfg{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center}.cfg select{width:100%}
+.note{font:11.5px var(--mono);color:var(--mute);margin-top:8px;line-height:1.5}
+@media(prefers-reduced-motion:no-preference){.blk rect,.wire{transition:all .12s}}
+</style></head>
+<body>
+<header><h1>Montecillo, Christopher Lloyd C. - COASim - Computer Organization and Architecture Simulator</h1>
+ <div class="bar"><button class="p" id="load">Assemble</button><button id="step">Step</button><button class="p" id="run">Run</button><button id="rst">Reset</button>
+ <select id="spd" aria-label="Run speed"><option value="600">Slow</option><option value="200" selected>Normal</option><option value="20">Fast</option></select>
+ <button id="hex" aria-pressed="false">Decimal</button></div></header>
+<main>
+<div>
+ <details open><summary>Assembly</summary><div class="body">
+  <textarea id="src" spellcheck="false" aria-label="RISC-V assembly"></textarea><div id="msg"></div>
+  <div class="note">add sub sll slt sltu xor srl sra or and · addi slti sltiu xori ori andi slli srli srai · lb lh lw lbu lhu sb sh sw · beq bne blt bge bltu bgeu · lui auipc jal jalr · ecall ebreak<br>Pseudo: nop li la mv not neg j jr ret beqz bnez<br>Directives: .text .data .word .half .byte .space .ascii .asciz</div></div></details>
+ <details><summary>Program <em id="pcount"></em></summary><div class="body"><ul id="prog"></ul></div></details>
+</div>
+<div>
+ <details open><summary>Datapath <em id="stat"></em></summary><div class="body">
+  <svg viewBox="0 0 760 270" role="img" aria-label="Single-cycle datapath">
+   <path class="wire" data-t="fetch" d="M50 65V105"/>
+   <path class="wire" data-t="decode" d="M160 125H210M185 125V32H210M185 85H210"/>
+   <path class="wire" data-t="alu" d="M330 165H380"/>
+   <path class="wire" data-t="mem" d="M430 200V252H85V230"/>
+   <path class="wire" data-t="wb" d="M480 160H510V262H270V210"/>
+   <path class="wire" data-t="br" d="M430 115V75M380 40H90"/>
+   <text class="lbl" x="56" y="90">fetch</text><text class="lbl" x="300" y="248">write back</text><text class="lbl" x="250" y="30" style="display:none">c</text><text class="lbl" x="200" y="249" style="display:none">a</text><text class="lbl" x="140" y="248">address</text><text class="lbl" x="200" y="36" style="display:none">b</text><text class="lbl" x="232" y="32" style="display:none">d</text><text class="lbl" x="95" y="34">next PC</text>
+   <g class="blk" data-t="fetch br"><rect x="10" y="15" width="80" height="50" rx="4"/><text x="50" y="34">PC</text><text class="v" id="v-pc" x="50" y="54"></text></g>
+   <g class="blk" data-t="fetch mem"><rect x="10" y="105" width="150" height="125" rx="4"/><text x="85" y="126">Memory (code + data)</text><text class="v" id="v-m1" x="85" y="162"></text><text class="v" id="v-m2" x="85" y="184"></text></g>
+   <g class="blk" data-t="decode"><rect x="210" y="10" width="120" height="45" rx="4"/><text x="270" y="30">Control</text><text class="v" id="v-c" x="270" y="46"></text></g>
+   <g class="blk" data-t="decode"><rect x="210" y="65" width="120" height="40" rx="4"/><text x="270" y="82">Imm Gen</text><text class="v" id="v-i" x="270" y="98"></text></g>
+   <g class="blk" data-t="decode wb"><rect x="210" y="115" width="120" height="95" rx="4"/><text x="270" y="134">Registers</text><text class="v" id="v-a" x="270" y="160"></text><text class="v" id="v-b" x="270" y="180"></text></g>
+   <g class="blk" data-t="alu"><rect x="380" y="115" width="100" height="85" rx="4"/><text x="430" y="134">ALU</text><text class="v" id="v-x" x="430" y="160"></text><text class="v" id="v-y" x="430" y="180"></text></g>
+   <g class="blk" data-t="br"><rect x="380" y="15" width="100" height="60" rx="4"/><text x="430" y="34">Next PC</text><text class="v" id="v-n" x="430" y="56"></text></g>
+  </svg>
+  <div class="chips" id="chips"></div>
+  <div class="stats"><span>Cycles <b id="cyc">0</b></span><span>Instructions <b id="ins">0</b></span><span>CPI <b id="cpi">–</b></span></div></div></details>
+ <details open><summary>Execution log</summary><div class="body"><div id="log" aria-live="polite"></div></div></details>
+</div>
+<div>
+ <details open><summary>Registers</summary><div class="body"><div id="regs"></div></div></details>
+ <details><summary>Memory</summary><div class="body">
+  <div class="bar"><button data-a="0">Text</button><button data-a="16384">Data</button><button data-a="65408">Stack</button><button id="gsp">sp</button><input id="addr" value="0x4000" aria-label="Address (hex)"><button id="go">Go</button></div>
+  <div id="mem"></div></div></details>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ABI='zero ra sp gp tp t0 t1 t2 s0 s1 a0 a1 a2 a3 a4 a5 a6 a7 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 t3 t4 t5 t6'.split(' ');
+const rn=i=>ABI[i],hx=(v,n=8)=>'0x'+(v>>>0).toString(16).padStart(n,'0');
+const RT={add:[0,0],sub:[0,32],sll:[1,0],slt:[2,0],sltu:[3,0],xor:[4,0],srl:[5,0],sra:[5,32],or:[6,0],and:[7,0]};
+const IT={addi:0,slti:2,sltiu:3,xori:4,ori:6,andi:7},SH={slli:[1,0],srli:[5,0],srai:[5,32]};
+const LD={lb:0,lh:1,lw:2,lbu:4,lhu:5},ST={sb:0,sh:1,sw:2},BR={beq:0,bne:1,blt:4,bge:5,bltu:6,bgeu:7};
+const nmf=(T,f3,f7)=>Object.keys(T).find(k=>{const v=T[k];return Array.isArray(v)?v[0]==f3&&v[1]==f7:v==f3});
+const CHIPS=['RegWrite','ALUSrc','MemRead','MemWrite','MemToReg','Branch','Jump'];
+const SAMPLE=`.data
+src: .word 1, 2, 3, 4
+dst: .word 0, 0, 0, 0
+.text
+la x1, src
+la x2, dst
+addi x3, x0, 4
+loop:
+beq x3, x0, done
+lw x4, 0(x1)
+sw x4, 0(x2)
+addi x1, x1, 4
+addi x2, x2, 4
+addi x3, x3, -1
+j loop
+done:
+addi a7, x0, 10
+ecall`;
+let IMG=new Uint8Array(65536),SRC={},M,Rg,S,timer=null,view=0x4000;
+
+/* ---------- assembler ---------- */
+const fR=(f7,r2,r1,f3,rd,op)=>(f7<<25|r2<<20|r1<<15|f3<<12|rd<<7|op)>>>0;
+const fI=(i,r1,f3,rd,op)=>((i&4095)<<20|r1<<15|f3<<12|rd<<7|op)>>>0;
+const fS=(i,r2,r1,f3,op)=>((i>>5&127)<<25|r2<<20|r1<<15|f3<<12|(i&31)<<7|op)>>>0;
+const fB=(i,r2,r1,f3,op)=>((i>>12&1)<<31|(i>>5&63)<<25|r2<<20|r1<<15|f3<<12|(i>>1&15)<<8|(i>>11&1)<<7|op)>>>0;
+const fU=(i,rd,op)=>(i<<12|rd<<7|op)>>>0;
+const fJ=(i,rd,op)=>((i>>20&1)<<31|(i>>1&1023)<<21|(i>>11&1)<<20|(i>>12&255)<<12|rd<<7|op)>>>0;
+function assemble(src){
+  const syms={},items=[],P=[0,0x4000];let sec=0,m;
+  const R=t=>{t=(t||'').toLowerCase();if(t=='fp')return 8;const x=/^x(\d+)$/.exec(t);if(x&&x[1]<32)return+x[1];const i=ABI.indexOf(t);if(i<0)throw`bad register "${t}"`;return i};
+  const isn=t=>t!==''&&t!==undefined&&!isNaN(Number(t));
+  const V=t=>{if(isn(t))return Number(t)|0;if(t in syms)return syms[t];throw`unknown symbol or number "${t}"`};
+  const rng=(v,lo,hi,w)=>{if(v<lo||v>hi)throw`${w} ${v} is out of range (${lo} to ${hi})`;return v};
+  const mo=s=>{const x=/^(.*)\((\w+)\)$/.exec(s||'');if(!x)throw'expected offset(register), e.g. 4(sp)';return[rng(V(x[1]||'0'),-2048,2047,'offset'),R(x[2])]};
+  const tg=(t,a)=>isn(t)?Number(t):V(t)-a;
+  const hiLo=v=>[(v+0x800>>>12)&0xfffff,v<<20>>20];
+  const enc=(op,a,ad,n)=>{
+    if(op in RT)return[fR(RT[op][1],R(a[2]),R(a[1]),RT[op][0],R(a[0]),0x33)];
+    if(op in IT)return[fI(rng(V(a[2]),-2048,2047,'immediate'),R(a[1]),IT[op],R(a[0]),0x13)];
+    if(op in SH)return[fI(rng(V(a[2]),0,31,'shift amount')|SH[op][1]<<5,R(a[1]),SH[op][0],R(a[0]),0x13)];
+    if(op in LD){const[o,r]=mo(a[1]);return[fI(o,r,LD[op],R(a[0]),3)]}
+    if(op in ST){const[o,r]=mo(a[1]);return[fS(o,R(a[0]),r,ST[op],0x23)]}
+    if(op in BR){const o=tg(a[2],ad);rng(o,-4096,4094,'branch offset');return[fB(o,R(a[1]),R(a[0]),BR[op],0x63)]}
+    switch(op){
+      case'lui':return[fU(V(a[1])&0xfffff,R(a[0]),0x37)];
+      case'auipc':return[fU(V(a[1])&0xfffff,R(a[0]),0x17)];
+      case'jal':return a.length==1?enc('jal',['ra',a[0]],ad):[fJ(tg(a[1],ad),R(a[0]),0x6f)];
+      case'jalr':if(a.length==1)return[fI(0,R(a[0]),0,1,0x67)];if(a.length==2){const[o,r]=mo(a[1]);return[fI(o,r,0,R(a[0]),0x67)]}return[fI(V(a[2]),R(a[1]),0,R(a[0]),0x67)];
+      case'ecall':return[0x73];case'ebreak':return[0x100073];
+      case'nop':return enc('addi',['x0','x0','0'],ad);
+      case'mv':return enc('addi',[a[0],a[1],'0'],ad);
+      case'not':return enc('xori',[a[0],a[1],'-1'],ad);
+      case'neg':return enc('sub',[a[0],'x0',a[1]],ad);
+      case'j':return enc('jal',['x0',a[0]],ad);
+      case'jr':return enc('jalr',['x0',a[0],'0'],ad);
+      case'ret':return enc('jalr',['x0','ra','0'],ad);
+      case'beqz':return enc('beq',[a[0],'x0',a[1]],ad);
+      case'bnez':return enc('bne',[a[0],'x0',a[1]],ad);
+      case'li':case'la':{const v=V(a[1]),d=R(a[0]);if(n==1)return[fI(rng(v,-2048,2047,'immediate'),0,0,d,0x13)];const[h,l]=hiLo(v);return[fU(h,d,0x37),fI(l,d,0,d,0x13)]}
+    }
+    throw`unknown instruction "${op}"`;
+  };
+  src.split('\n').forEach((raw,i)=>{
+    let l=raw.replace(/#.*/,'').trim();const ln=i+1;
+    while((m=/^([A-Za-z_]\w*):\s*/.exec(l))){syms[m[1]]=P[sec];l=l.slice(m[0].length)}
+    if(!l)return;
+    const k=l.search(/\s/),op=(k<0?l:l.slice(0,k)).toLowerCase(),rest=k<0?'':l.slice(k).trim();
+    if(op=='.text'||op=='.data'){sec=op=='.data'?1:0;return}
+    const it={op,ln,rest,addr:P[sec],text:l,sec,a:rest?rest.split(',').map(s=>s.trim()):[],n:1};
+    try{
+      let sz;
+      if(op[0]=='.'){
+        const str=/^"(.*)"$/.exec(rest);
+        sz={'.word':4*it.a.length,'.half':2*it.a.length,'.byte':it.a.length,'.space':isn(rest)?Number(rest):0,'.ascii':str?str[1].length:0,'.asciz':str?str[1].length+1:0,'.string':str?str[1].length+1:0}[op];
+        if(sz===undefined)throw`unknown directive "${op}"`;
+      }else{
+        if(sec)throw'instructions must be in .text';
+        it.n=op=='la'?2:op=='li'?(isn(it.a[1])&&Number(it.a[1])>=-2048&&Number(it.a[1])<=2047?1:2):1;sz=4*it.n;
+      }
+      P[sec]+=sz;items.push(it);
+    }catch(e){throw`Line ${ln}: ${e}`}
+  });
+  if(P[0]>0x4000)throw'Code is larger than the instruction region (0x4000 bytes)';
+  if(P[1]>0xf000)throw'Data is too large; it would run into the stack';
+  const mem=new Uint8Array(65536),map={},put=(a,n,v)=>{for(let i=0;i<n;i++)mem[a+i]=v>>>(8*i)&255};
+  for(const it of items)try{
+    const{op,a,addr}=it;
+    if(op[0]=='.'){
+      if(op=='.word')a.forEach((t,j)=>put(addr+4*j,4,V(t)));
+      else if(op=='.half')a.forEach((t,j)=>put(addr+2*j,2,V(t)));
+      else if(op=='.byte')a.forEach((t,j)=>put(addr+j,1,V(t)));
+      else if(op!='.space')[...it.rest.slice(1,-1)].forEach((c,j)=>put(addr+j,1,c.charCodeAt(0)));
+    }else{enc(op,a,addr,it.n).forEach((w,j)=>put(addr+4*j,4,w));map[addr]=it.text}
+  }catch(e){throw`Line ${it.ln}: ${e}`}
+  return{mem,map};
+}
+
+/* ---------- memory + execution ---------- */
+function ld(a,n){a>>>=0;if(a+n>65536)throw`Memory fault at ${hx(a)}`;let v=0;for(let i=n-1;i>=0;i--)v=v*256+M[a+i];return v}
+function st(a,n,v){a>>>=0;if(a+n>65536)throw`Memory fault at ${hx(a)}`;for(let i=0;i<n;i++){M[a+i]=v>>>(8*i)&255;S.chg.add(a+i)}}
+const alu=(f3,s,a,b)=>[s?a-b|0:a+b|0,a<<(b&31),+(a<b),+((a>>>0)<(b>>>0)),a^b,s?a>>(b&31):a>>>(b&31)|0,a|b,a&b][f3];
+
+function reset(){
+  stop();M=IMG.slice();Rg=new Int32Array(32);Rg[2]=0x10000;
+  S={pc:0,cyc:0,n:0,halt:false,chg:new Set(),chgR:-1,T:new Set(),ctl:{},v:{},log:[]};render();
+}
+function stop(){if(timer){clearInterval(timer);timer=null}$('run').textContent='Run'}
+function cycle(){
+  if(S.halt)return false;
+  const T=new Set(['fetch','decode']);S.chg=new Set();S.chgR=-1;
+  try{
+    const pc=S.pc;if(pc&3)throw`Misaligned PC ${hx(pc)}`;
+    const w=ld(pc,4)|0,op=w&127,d=w>>7&31,f3=w>>12&7,a1=w>>15&31,a2=w>>20&31,f7=w>>>25;
+    const A=Rg[a1],B=Rg[a2],iI=w>>20,iS=w>>25<<5|d;
+    const iB=(w>>31<<12)|((w>>7&1)<<11)|((w>>25&63)<<5)|((w>>8&15)<<1),iU=w&-4096;
+    const iJ=(w>>31<<20)|(w&0xff000)|((w>>20&1)<<11)|((w>>21&1023)<<1);
+    let npc=pc+4,wb=null,tx,nm,im='–',ctl={},ex='ALU idle',mx='no memory access',addr=null,mdv=null,res=null,bt=false,halt=false;
+    switch(op){
+      case 0x33:nm=nmf(RT,f3,f7);if(!nm)break;res=alu(f3,f7==32,A,B);wb=res;ctl={RegWrite:1};T.add('alu');
+        tx=`${nm} ${rn(d)}, ${rn(a1)}, ${rn(a2)}`;ex=`ALU: ${A} ${nm} ${B} = ${res}`;break;
+      case 0x13:{const sh=f3==1||f3==5;nm=sh?nmf(SH,f3,f7):nmf(IT,f3);if(!nm)break;im=sh?a2:iI;
+        res=alu(f3,f3==5&&f7==32,A,im);wb=res;ctl={RegWrite:1,ALUSrc:1};T.add('alu');
+        tx=`${nm} ${rn(d)}, ${rn(a1)}, ${im}`;ex=`ALU: ${A} ${nm.replace('i','')} ${im} = ${res}`;break}
+      case 0x03:{nm=nmf(LD,f3);if(!nm)break;im=iI;addr=A+iI>>>0;res=addr;const sz=[1,2,4,0,1,2][f3],v=ld(addr,sz);
+        mdv=f3==0?v<<24>>24:f3==1?v<<16>>16:f3==2?v|0:v;wb=mdv;ctl={RegWrite:1,ALUSrc:1,MemRead:1,MemToReg:1};T.add('alu').add('mem');
+        tx=`${nm} ${rn(d)}, ${iI}(${rn(a1)})`;ex=`ALU: ${A} + ${iI} = ${hx(addr)} (address)`;mx=`read ${sz} byte(s) at ${hx(addr)} = ${mdv}`;break}
+      case 0x23:{nm=nmf(ST,f3);if(!nm)break;im=iS;addr=A+iS>>>0;res=addr;const sz=[1,2,4][f3];st(addr,sz,B);
+        ctl={ALUSrc:1,MemWrite:1};T.add('alu').add('mem');
+        tx=`${nm} ${rn(a2)}, ${iS}(${rn(a1)})`;ex=`ALU: ${A} + ${iS} = ${hx(addr)} (address)`;mx=`write ${sz} byte(s) of ${B} to ${hx(addr)}`;break}
+      case 0x63:{nm=nmf(BR,f3);if(!nm)break;im=iB;bt=[A==B,A!=B,0,0,A<B,A>=B,(A>>>0)<(A>>>0)||(A>>>0)<(B>>>0),(A>>>0)>=(B>>>0)][f3];
+        if(f3==6)bt=(A>>>0)<(B>>>0);if(bt)npc=pc+iB;ctl={Branch:1};T.add('alu').add('br');
+        tx=`${nm} ${rn(a1)}, ${rn(a2)}, ${hx(pc+iB)}`;ex=`Compare ${A} and ${B}: ${bt?'taken':'not taken'}`;break}
+      case 0x6f:nm='jal';im=iJ;wb=pc+4;npc=pc+iJ;bt=true;ctl={RegWrite:1,Jump:1};T.add('br');tx=`jal ${rn(d)}, ${hx(npc)}`;ex=`Target = PC + ${iJ}`;break;
+      case 0x67:if(f3)break;nm='jalr';im=iI;wb=pc+4;npc=(A+iI)&-2;bt=true;ctl={RegWrite:1,ALUSrc:1,Jump:1};T.add('alu').add('br');
+        tx=`jalr ${rn(d)}, ${iI}(${rn(a1)})`;ex=`Target = ${A} + ${iI} = ${hx(npc)}`;break;
+      case 0x37:nm='lui';im=iU>>>12;wb=iU;ctl={RegWrite:1,ALUSrc:1};tx=`lui ${rn(d)}, ${hx(iU>>>12,5)}`;ex=`Immediate ${hx(iU)}`;break;
+      case 0x17:nm='auipc';im=iU>>>12;wb=pc+iU|0;ctl={RegWrite:1,ALUSrc:1};T.add('alu');tx=`auipc ${rn(d)}, ${hx(iU>>>12,5)}`;ex=`PC + ${hx(iU)} = ${hx(wb)}`;break;
+      case 0x73:if(w==0x73||w==0x100073){nm=w==0x73?'ecall':'ebreak';tx=nm;halt=true}break;
+    }
+    if(!nm)throw`Illegal instruction ${hx(w)} at ${hx(pc)}. End programs with ecall.`;
+    if(ctl.RegWrite){T.add('wb');if(d){Rg[d]=wb;S.chgR=d}}
+    const wx=ctl.RegWrite?(d?`${rn(d)} ← ${hx(wb)} (${wb|0})`:'x0 is always 0, write ignored'):'no register write';
+    S.log.push(`<b>#${S.cyc+1}  ${hx(pc)}  ${tx}</b>\n  Fetch      IR ← MEM[${hx(pc)}] = ${hx(w)}, PC+4 = ${hx(pc+4)}\n  Decode     rs1 ${rn(a1)}=${A}, rs2 ${rn(a2)}=${B}, imm ${im}\n  Execute    ${ex}\n  Memory     ${mx}\n  Write back ${wx}\n  Next PC    ${hx(npc)}${bt?' (taken)':''}`);
+    S.T=T;S.ctl=ctl;S.v={w,A,B,im,res,addr,mdv,npc,wr:!!ctl.MemWrite};S.pc=npc>>>0;S.cyc++;S.n++;
+    if(halt){S.halt=true;S.log.push('<b>Halted by '+nm+'</b>')}
+  }catch(e){S.halt=true;S.log.push('<b>Error:</b> '+e)}
+  if(S.halt)stop();
+  render();return !S.halt;
+}
+function toggleRun(){
+  if(timer){stop();return}
+  if(S.halt)reset();
+  $('run').textContent='Pause';timer=setInterval(()=>cycle(),+$('spd').value);
+}
+
+/* ---------- display ---------- */
+const fmt=v=>S.hex?hx(v):String(v|0);
+function render(){
+  const v=S.v;
+  document.querySelectorAll('[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t.split(' ').some(t=>S.T.has(t))));
+  $('v-pc').textContent=hx(S.pc);
+  $('v-m1').textContent=v.w!=null?'IR '+hx(v.w):'';
+  $('v-m2').textContent=v.addr!=null?(v.wr?'write ':'read ')+hx(v.addr):'';
+  $('v-c').textContent=CHIPS.filter(c=>S.ctl[c]).join(' ').slice(0,24);
+  $('v-i').textContent=v.w!=null?'imm = '+v.im:'';
+  $('v-a').textContent=v.w!=null?'A = '+v.A:'';$('v-b').textContent=v.w!=null?'B = '+v.B:'';
+  $('v-x').textContent=v.res!=null?'result':'';$('v-y').textContent=v.res!=null?v.res:'';
+  $('v-n').textContent=v.npc!=null?hx(v.npc):'';
+  $('chips').innerHTML=CHIPS.map(c=>`<span class="${S.ctl[c]?'on':''}">${c}</span>`).join('');
+  $('cyc').textContent=S.cyc;$('ins').textContent=S.n;$('cpi').textContent=S.n?(S.cyc/S.n).toFixed(2):'–';
+  $('stat').textContent=S.halt?'halted':'pc '+hx(S.pc);
+  $('regs').innerHTML=[...Rg].map((x,i)=>`<div class="${i==S.chgR?'chg':''}"><span>x${i} ${rn(i)}</span>${fmt(x)}</div>`).join('');
+  const keys=Object.keys(SRC).map(Number).sort((a,b)=>a-b);
+  $('pcount').textContent=keys.length+' instr';
+  $('prog').innerHTML=keys.map(a=>`<li class="${a==S.pc&&!S.halt?'cur':''}"><i>${hx(a,4)}</i><i>${hx(ld(a,4))}</i>${SRC[a].replace(/</g,'&lt;')}</li>`).join('');
+  const lg=$('log');lg.innerHTML=S.log.slice(-60).join('\n');lg.scrollTop=lg.scrollHeight;
+  let h='';const base=view&~15;
+  for(let r=0;r<8;r++){const a=base+16*r;if(a>=65536)break;h+=`<div><i>${hx(a,5)}</i> `;
+    for(let c=0;c<16;c++){const x=M[a+c];h+=`<u class="${S.chg.has(a+c)?'chg':x?'nz':''}">${x.toString(16).padStart(2,'0')}</u> `}h+='</div>'}
+  $('mem').innerHTML=h;
+}
+function load(){
+  const m=$('msg');
+  try{const r=assemble($('src').value);IMG=r.mem;SRC=r.map;m.className='ok';m.textContent=`Assembled ${Object.keys(SRC).length} instructions.`}
+  catch(e){m.className='err';m.textContent=String(e);IMG=new Uint8Array(65536);SRC={}}
+  reset();
+}
+$('src').value=SAMPLE;
+$('load').onclick=load;$('step').onclick=()=>{stop();cycle()};$('run').onclick=toggleRun;$('rst').onclick=reset;
+$('spd').onchange=()=>{if(timer){stop();toggleRun()}};
+$('hex').onclick=e=>{S.hex=!S.hex;e.target.textContent=S.hex?'Hex':'Decimal';e.target.setAttribute('aria-pressed',S.hex);render()};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{view=+b.dataset.a;$('addr').value=hx(view,4);render()});
+$('gsp').onclick=()=>{view=Rg[2]>>>0;if(view>65408)view=65408;$('addr').value=hx(view,4);render()};
+$('go').onclick=()=>{const n=Number($('addr').value);if(!isNaN(n)&&n>=0&&n<65536){view=n;render()}};
+$('addr').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+load();
+</script>
+</body></html>
